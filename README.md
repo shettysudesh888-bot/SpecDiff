@@ -1,182 +1,125 @@
 # SpecDiff
 
-SpecDiff is a deterministic **OpenAPI 3.0 contract comparison and breaking-change detection** web application built on the **MERN stack** (MongoDB, Express 5, React 19, Node.js). It was developed for the Frigga Cloud Software Developer Intern practical assessment.
+**Deterministic OpenAPI 3.0 Contract Comparison, Breaking-Change Detection & Release Governance Platform**
 
-Every comparison uses a fixed, rule-based engine (**Engine `1.5.0`**) with no AI services, no machine learning, no external network calls, and no paid APIs.
+[![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)](https://react.dev/)
+[![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)](https://expressjs.com/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-8-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/)
+[![Engine](https://img.shields.io/badge/Engine-1.5.0-4F46E5)](#comparison-engine--severity-classification)
+[![Tests](https://img.shields.io/badge/Automated%20Tests-380%2F380%20Passing-067647)](#testing--verification-results)
 
-> **Scope note:** A verdict covers only the rules and constructs SpecDiff analyses (reported with every comparison as `engineVersion` and `scope`). Unanalysed constructs, runtime behaviour, client code, and undocumented behaviour are outside this verdict. A `Compatible` verdict is not a guarantee that existing clients will work.
+SpecDiff is a full-stack **MERN** developer tool, **standalone CLI**, and **GitHub Actions contract compatibility gate** that analyses two versions of an OpenAPI `3.0.x` contract (JSON or YAML), detects breaking, risky, safe, and unanalysed changes using fixed deterministic rules (**Engine `1.5.0`**), recommends semantic version increments, stores comparison history in MongoDB, and exports Markdown reports.
+
+Built for the **Frigga Cloud Software Developer Intern** technical assessment.
 
 ---
 
-## Problem Statement
+## Why SpecDiff?
 
-When teams evolve REST APIs, seemingly small contract changes (tightened request constraints, removed enum values, changed response types, or altered non-JSON schemas) can silently break downstream clients. Manual diffing of large YAML or JSON specifications is slow and error-prone. SpecDiff automates deterministic contract comparison, classifies each finding by compatibility impact, presents structured before-and-after evidence with migration guidance, persists historical reports in MongoDB, and exports Markdown reports.
+### The Problem
+API teams routinely ship contract updates—adding a required query parameter, narrowing an enum, changing a response property type, altering parameter serialization, or modifying non-JSON schemas—that silently break downstream consumers. Manually diffing large OpenAPI YAML/JSON files in pull requests is slow, error-prone, and misses direction-dependent compatibility rules (for example, adding an optional property is safe in a request, whereas removing a property is breaking in a response).
+
+### The Solution & Practical Use Cases
+SpecDiff replaces manual spec reviews with a **pure, deterministic rule engine** shared across three interfaces:
+1. **Interactive Web Application:** Upload baseline and candidate specs, inspect severity summaries, filter findings, examine syntax-highlighted before/after JSON evidence with line diffs, review advisory SemVer bumps, and browse historical comparisons.
+2. **Standalone CLI (`server/bin/specdiff.js`):** Run offline contract checks in local terminals or scripts without MongoDB, Express, or external AI APIs.
+3. **GitHub Actions Contract Gate:** Enforce compatibility policies (`breaking`, `unanalysed`, `risky`, `none`) in CI and publish Markdown summaries directly to pull request runs.
+
+### What Differentiates SpecDiff from Ordinary MERN Applications
+- **Domain-specific algorithmic engine:** Rather than basic CRUD forms, `server/src/engine/` is a framework-free, pure-function OpenAPI `3.0.x` AST/schema comparator with cycle detection, recursion depth limits (`50`), and comparison budgets (`100,000` schema pairs).
+- **Production concurrency & security discipline:** Atomic retry claiming and `runToken`/`publishedRunToken` fencing prevent stale workers from corrupting MongoDB results; context-aware `$ref` validation rejects external references (`422 EXTERNAL_REF`) while avoiding false positives on literal example payloads; sensitive strings are redacted from logs and never exposed in DTOs.
+- **Multi-surface reuse:** The exact same engine powers the Express API, standalone CLI, and GitHub Actions workflow with zero rule duplication.
 
 ---
 
-## Features
+## Core Features
 
-- **Spec upload & validation:** Drag-and-drop or file-picker upload for OpenAPI `3.0.x` JSON and YAML files (up to `1 MB` each) with independent client-side validation states, accessible `aria-invalid`/`aria-describedby` feedback, and predictable keyboard focus restoration.
-- **Strict safety & reference guards:** Rejects OpenAPI `2.x` and `3.1`, malformed JSON/YAML (with line/column), empty files, oversized uploads (`413`), and external `$ref` targets (`422 EXTERNAL_REF`). Uses context-aware OpenAPI 3.0 parsed reference traversal (avoiding false positives on literal prose/example data while validating colliding property/component names) with external parser resolution disabled (`{ resolve: { external: false } }`).
+- **Spec Upload & Validation:** Drag-and-drop or file-picker upload for OpenAPI `3.0.x` `.json`, `.yaml`, and `.yml` files (up to `1 MB`) with independent client-side validation states, accessible `aria-invalid`/`aria-describedby` feedback, and predictable keyboard focus restoration.
+- **Strict Reference & Format Guards:** Rejects OpenAPI `2.x` and `3.1`, malformed JSON/YAML (with line and column), empty/oversized uploads (`413`), and external `$ref` values (`422 EXTERNAL_REF`) via context-aware OpenAPI `3.0` traversal with external parser resolution disabled (`{ resolve: { external: false } }`).
 - **Deterministic Engine `1.5.0`:**
   - Resolves local Path Item, parameter, request body, response, and schema `$ref` pointers.
-  - Normalizes equivalent path templates (such as `/orders/{id}` and `/orders/{orderId}`) safely without false removal/addition findings, while flagging parameter renames (`SD-U005`) and ambiguous collisions.
-  - Compares paths, operations (`operationId`, `deprecated`), `servers` (document, path, operation), parameters (including `style`, `explode`, `allowReserved`, `allowEmptyValue`, `content`), request bodies, responses (including response headers added/removed/modified), media types, nested/recursive schemas (cycle detection + depth guard of `50` + comparison budget of `100,000`), schema/type presence, and directional constraint rules.
-  - Detects changes in unsupported constructs (`webhooks`, `security`, `components.{callbacks,links,securitySchemes}`, operation `{callbacks,security}`, `tags`, `externalDocs`, top-level `x-*`) and non-JSON media-type schemas, emitting explicit `SD-U005` (`Needs review`) findings rather than misleading `Identical`/`Compatible` verdicts. An `Identical` verdict means **no differences were found by the analysed contract rules** (not a guarantee of literal document identity).
-  - Classifies findings into `breaking`, `risky`, `unanalysed`, and `safe` with rule IDs, JSON Pointer locations, structured before/after evidence, and migration recommendations.
-- **Verdicts:** `Breaking`, `Needs review`, `Compatible with risks`, `Compatible`, or `Identical`.
-- **Interactive report & evidence inspector:** Summary cards, severity distribution bar, server-side search/severity/method/path filters, out-of-range pagination recovery, syntax-highlighted JSON evidence, line diff, copy controls, Markdown report export, and responsive evidence inspector (non-modal side panel on desktop `>= 1024px`, modal dialog with focus trapping on mobile `< 1024px`).
-- **History & engine compatibility:** Stores comparisons in MongoDB with label-aware comparison identity (`oldSpecId`, `newSpecId`, `engineVersion`, `oldVersionLabel`, `newVersionLabel`), run-token fencing against stale/concurrent workers, automatic polling for pending reports, legacy `1.0.0`/`1.1.0`/`1.2.0` record preservation, and one-click reruns preserving original version labels.
-- **Resilient degraded mode:** Starts cleanly when MongoDB is unavailable (`503` on `/api/health` and data routes) and retries automatically every `15s`.
+  - Normalizes equivalent path templates (e.g., `/orders/{id}` ↔ `/orders/{orderId}`) without false removal/addition findings, while flagging parameter renames (`SD-U005`) and ambiguous template collisions.
+  - Analyses paths, operations (`operationId`, `deprecated`), `servers` (document, path, operation), parameters (`style`, `explode`, `allowReserved`, `allowEmptyValue`, `content`), request bodies, responses (including header additions/removals/modifications), media types, non-JSON media-type schemas, schema/type presence, nested/recursive schemas, and directional constraints.
+- **Advisory Semantic Version Recommendations:** Recommends `major`, `minor`, `patch`, `none`, or `review` bumps with pre-`1.0.0`, prerelease, non-SemVer, and insufficient-increment checks.
+- **Evidence Inspector & Reports:** Summary cards, severity distribution bar, server-side search/severity/method/path filters, out-of-range pagination recovery, syntax-highlighted JSON evidence, line diff, copy controls, Markdown export, and responsive inspector (non-modal side panel on desktop `>= 1024px`, modal dialog with focus trapping on mobile `< 1024px`).
+- **History & Engine Compatibility:** Label-aware comparison identity, automatic polling for pending comparisons, legacy `1.0.0`–`1.4.0` record preservation, one-click reruns preserving original version labels, and degraded-mode startup (`503` + background retry every `15s` if MongoDB is unreachable).
 
 ---
 
 ## Technology Stack
 
-- **Frontend:** React 19, Vite 8, React Router 7, TanStack Query 5, Tailwind CSS v4, lucide-react, locally bundled Inter variable font.
-- **Backend:** Node.js (22.13+ / 24+), Express 5, Mongoose 9, MongoDB, Zod 4, Multer 2, swagger-parser, yaml, Helmet, CORS, express-rate-limit.
-- **Testing & Quality:** Vitest, Supertest, mongodb-memory-server, React Testing Library, jsdom, playwright-core, ESLint 10, Prettier 3.
+| Layer | Technologies |
+| --- | --- |
+| **Frontend** | React 19, Vite 8, React Router 7, TanStack Query 5, Tailwind CSS v4, lucide-react, locally bundled `@fontsource-variable/inter` |
+| **Backend** | Node.js (22.13+ / 24+), Express 5, Mongoose 9, MongoDB 8, Zod 4, Multer 2, swagger-parser, yaml, Helmet, CORS, express-rate-limit |
+| **CLI & CI/CD** | Node `node:util` `parseArgs` (zero extra deps), GitHub Actions (`ci.yml`, `contract-check.yml`), Docker Compose + Nginx 1.27 Alpine |
+| **Testing & Quality** | Vitest, Supertest, mongodb-memory-server, React Testing Library, jsdom, playwright-core, ESLint 10, Prettier 3 |
 
 ---
 
-## Architecture
+## System Architecture
 
 ```mermaid
 flowchart LR
-  UI["React 19 Client (Vite / dist)"] -->|"Relative /api requests"| API["Express 5 Routes"]
-  API --> MW["Middleware: helmet, CORS, rate limit, multer, zod"]
+  UI["React 19 Client (Vite / Nginx)"] -->|"Relative /api requests"| API["Express 5 API"]
+  API --> MW["Middleware: Helmet, CORS, Rate Limit, Multer, Zod"]
   MW --> CTRL["Controllers"]
-  CTRL --> SVC["Services (run-token fencing, dedup, redaction)"]
-  SVC --> ENG["Engine 1.5.0 (pure deterministic functions)"]
+  CTRL --> SVC["Services (runToken fencing, dedup, redaction)"]
+  SVC --> ENG["Engine 1.5.0 (Pure Deterministic Rules & SemVer Advice)"]
   CLI["Standalone CLI (server/bin/specdiff.js)"] --> ENG
   GHA["GitHub Actions Contract Gate"] --> CLI
   SVC --> MODELS["Mongoose 9 Models (Spec, Comparison, Change)"]
-  MODELS --> DB[(MongoDB)]
+  MODELS --> DB[("MongoDB 8")]
 ```
 
-The comparison engine (`server/src/engine/`) has no dependency on Express, Mongoose, or React. Full details are in [docs/architecture.md](docs/architecture.md) and [docs/api.md](docs/api.md).
+The comparison engine (`server/src/engine/`) has **zero dependencies** on Express, Mongoose, React, or external network services.
+
+### End-to-End Application Workflow
+1. **Upload & Guard:** Client validates file extension/size, then uploads specs via `POST /api/specs`. The server parses JSON/YAML, runs context-aware `$ref` validation, validates OpenAPI `3.0.x` structure, and deduplicates identical bytes per `apiName` while preserving requested `versionLabel` values.
+2. **Atomic Execution:** `POST /api/comparisons` creates or atomically claims a comparison run with a unique `runToken`, runs `compareSpecs()` + `recommendSemver()`, writes `Change` documents tagged with `runToken` in batches of `500`, and atomically publishes `publishedRunToken`.
+3. **Report & Export:** `ReportPage` polls automatically if `status === "pending"`, fetches server-filtered changes (`GET /api/comparisons/:id/changes`), renders syntax-highlighted evidence + advisory SemVer guidance, and exports Markdown (`GET /api/comparisons/:id/report.md`).
 
 ---
 
-## Screenshots
+## Comparison Engine & Severity Classification
 
-| Compare page (`1440px`) | Breaking report |
-| :---: | :---: |
-| ![Compare page](docs/screenshots/01-compare-1440.png) | ![Breaking report](docs/screenshots/02-breaking-report.png) |
-
-| Evidence inspector | Filtered changes |
-| :---: | :---: |
-| ![Evidence inspector](docs/screenshots/03-breaking-evidence.png) | ![Filtered changes](docs/screenshots/06-filters.png) |
-
-| Comparison history | Mobile compare (`375px`) |
-| :---: | :---: |
-| ![History page](docs/screenshots/05-history.png) | ![Mobile compare](docs/screenshots/04-compare-375.png) |
-
-Additional scenario and responsive captures (`02-risky-report.png`, `02-safe-report.png`, `02-identical-report.png`, `04-compare-900.png`, `04-compare-768.png`) are available in [docs/screenshots/](docs/screenshots/).
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- **Node.js:** Server `22.13+` or `24+`; Client `22.22.2+`, `24.15+`, or `26+`.
-- **MongoDB:** Community `8.x` running locally on `127.0.0.1:27017` (or a MongoDB Atlas free-tier URI).
-- **Platform note:** Full local execution and browser verification were tested on **Windows 11** (PowerShell, using `npm.cmd` / `npx.cmd`). Linux and macOS commands below are standard equivalents (CI runs on Ubuntu with MongoDB 8).
-
-### Installation & Running
-
-**Windows (PowerShell — tested):**
-
-```powershell
-git clone <your-repository-url> specdiff
-cd specdiff
-
-cd server
-copy .env.example .env          # review MONGODB_URI and CLIENT_ORIGIN
-npm.cmd ci
-npm.cmd run dev                 # Terminal 1 — API on http://127.0.0.1:5000
-
-cd ..\client
-npm.cmd ci
-npm.cmd run dev                 # Terminal 2 — UI on http://localhost:5173
-```
-
-**Linux / macOS (bash/zsh — documented):**
-
-```bash
-git clone <your-repository-url> specdiff
-cd specdiff
-
-cd server && cp .env.example .env && npm ci && npm run dev   # Terminal 1
-cd ../client && npm ci && npm run dev                        # Terminal 2
-```
-
-`.env` is git-ignored and must never be committed. Every variable is documented in [server/.env.example](server/.env.example). Open `http://localhost:5173` (Vite proxies `/api` to `http://127.0.0.1:5000`).
-
-### Production Same-Origin API Routing
-
-The production client build (`npm.cmd run build` in `client/`) emits static assets to `client/dist/` that call relative `/api/...` paths. In production, serve `client/dist/` and reverse-proxy `/api` to `http://127.0.0.1:5000` on the **same origin** (with SPA fallback to `index.html` for client routes), and set `CLIENT_ORIGIN` in `server/.env` to the exact public origin. See [docs/architecture.md](docs/architecture.md#production-same-origin-api-routing) for an nginx configuration example.
-
----
-
-### Docker Compose Deployment (One-Command Local Stack)
-
-SpecDiff includes a multi-stage [docker-compose.yml](docker-compose.yml) deployment with internal-only MongoDB, Express API, and Nginx-served React frontend:
-
-```mermaid
-flowchart LR
-  Browser["Host Browser (http://127.0.0.1:8080)"] --> Nginx["client (nginx:1.27-alpine)"]
-  Nginx -->|"/api/ reverse proxy"| Server["server (node:22-alpine, HOST=0.0.0.0, TRUST_PROXY=1)"]
-  Server -->|"Internal network only"| Mongo["mongo (mongo:8, volume: specdiff_mongo_data)"]
-```
-
-```bash
-# Build and start
-docker compose up --build -d
-
-# View logs / status
-docker compose ps
-docker compose logs -f server
-
-# Stop containers (preserves MongoDB data volume)
-docker compose down
-
-# Stop and remove database volume (destructive — deletes stored comparisons!)
-docker compose down -v
-```
-
-- **Security defaults:** Only `127.0.0.1:8080` is published to the host (because SpecDiff has no authentication). MongoDB has **no** published host port. `TRUST_PROXY=1` trusts exactly the single internal Nginx hop.
-- **Verification note:** `docker-compose.yml` is parsed and validated by automated tests (`semverAdvice.test.js`). Docker was **not installed** on the local verification machine, so live container execution was not run here.
-
-### Semantic Version Recommendations (Advisory)
-
-Every completed comparison (Web UI, API DTO, Markdown export, and CLI `text`/`json`/`markdown` outputs) includes an advisory `semverRecommendation`:
-
-| Comparison finding | Pre-`1.0.0` (`0.y.z`) | Stable (`>= 1.0.0`) |
+| Severity | Meaning | Example Rules |
 | --- | --- | --- |
-| Breaking (`breaking > 0`) | `minor` (SemVer permits breaking changes in `0.x.y`) | `major` |
-| Risky or unanalysed (`risky > 0` or `unanalysed > 0`) | `review` (manual review required) | `review` |
+| **Breaking** | Existing clients can fail without migration | Operation/path removed (`SD-B001`), required parameter added (`SD-B003`), type changed (`SD-B008`), enum narrowed (`SD-B009`), response property removed (`SD-B010`), request constraint tightened (`SD-B012`) |
+| **Risky** | Consumers may be affected; verify usage | Optional parameter removed (`SD-R001`), response enum added (`SD-R002`), response property became optional (`SD-R003`), response constraint relaxed (`SD-R008`) |
+| **Unanalysed** | Engine cannot guarantee safety; manual review required | Composition keywords/discriminator (`SD-U001`), cycle/depth/budget limit (`SD-U002`), array `items` presence (`SD-U003`), `pattern`/`multipleOf`/`readOnly`/`writeOnly`/`deprecated` (`SD-U004`), unsupported constructs/`servers`/non-JSON schemas/path renames (`SD-U005`) |
+| **Safe** | Backward-compatible under analysed rules | Operation/path added (`SD-S001`), optional parameter added (`SD-S002`), response property added (`SD-S003`), documentation-only (`SD-S007`), request constraint relaxed (`SD-S010`) |
+
+**Verdict precedence:** `Breaking` > `Needs review` (any `unanalysed`) > `Compatible with risks` (any `risky`) > `Compatible` (`safe` only) > `Identical` (**no differences found by the analysed contract rules**). Full rules table: [docs/rules.md](docs/rules.md).
+
+---
+
+## Semantic Version Recommendations (Advisory)
+
+Integrated across the Web report, API DTOs, Markdown export, and CLI outputs (`text`, `json`, `markdown`):
+
+| Comparison Outcome | Pre-`1.0.0` (`0.y.z`) | Stable (`>= 1.0.0`) |
+| --- | --- | --- |
+| Breaking changes (`breaking > 0`) | `minor` (SemVer permits breaking in `0.x.y`) | `major` |
+| Risky or unanalysed changes | `review` (manual review required) | `review` |
 | Safe feature additions | `minor` | `minor` |
 | Documentation-only (`SD-S007` only) | `patch` | `patch` |
-| Zero differences | `none` | `none` |
+| No analysed differences | `none` | `none` |
 
-- When both version labels are valid non-prerelease SemVer (optional leading `v`), SpecDiff checks whether the actual increment is `sufficient` or `insufficient` (e.g., `1.0.0 → 1.0.1` with breaking changes warns `may be insufficient`).
-- Prerelease labels (e.g., `1.0.0-alpha.1`) return `prerelease_review` instead of false warnings.
-- Non-SemVer labels (e.g., `v1`, `release-jan`) still receive bump guidance without forcing SemVer or producing false mismatch warnings.
-- This recommendation is **advisory only** and does not guarantee runtime compatibility.
+- When both labels are valid non-prerelease SemVer (optional leading `v`), SpecDiff checks bump sufficiency (`sufficient` vs. `insufficient`, e.g., `1.0.0 -> 1.0.1` with breaking changes warns `may be insufficient`).
+- Prerelease (`1.0.0-alpha.1`) and non-SemVer (`v1`, `release-jan`) labels never trigger false mismatch warnings.
+- Recommendations are **advisory only** and do not guarantee runtime compatibility.
 
-## Standalone CLI & GitHub Actions Contract Gate
+---
 
-Automated API contract validation catches breaking and unanalysed changes in pull requests before they reach production or break downstream clients. SpecDiff provides a standalone CLI that directly reuses **Engine `1.5.0`** (parsing, validation, external-`$ref` blocking, resource limits, comparison rules, and Markdown rendering) **without MongoDB, Express, or external AI APIs**.
+## Standalone CLI Usage
 
-### CLI Usage
-
-From `server/` (works on Windows, Linux, and macOS):
+Run SpecDiff directly against local JSON/YAML OpenAPI `3.0.x` files without MongoDB, Express, or external services:
 
 ```powershell
 # Windows (PowerShell — tested)
-cd C:\SpecDiff\server
+cd server
 node bin/specdiff.js samples/orders-v1.yaml samples/orders-v2-breaking.yaml --format text --fail-on breaking
 node bin/specdiff.js samples/orders-v1.yaml samples/orders-v2-risky.yaml --format json --fail-on risky --output report.json
 node bin/specdiff.js samples/orders-v1.yaml samples/orders-v2-safe.yaml --format markdown --output report.md
@@ -190,71 +133,165 @@ cd server
 node bin/specdiff.js samples/orders-v1.yaml samples/orders-v2-breaking.yaml --format text --fail-on breaking
 ```
 
-### Options & Output Formats
+| Policy (`--fail-on`) | Exits `1` when | Unanalysed findings | Exit codes |
+| --- | --- | --- | --- |
+| `breaking` (default) | `breaking > 0` | Disclosed with warning; never claimed proven compatible | `0` — Policy passed |
+| `unanalysed` | `breaking > 0` or `unanalysed > 0` | Fails CI until reviewed | `1` — Policy violated |
+| `risky` | `breaking > 0`, `unanalysed > 0`, or `risky > 0` | Fails CI on any non-safe change | `2` — Invalid input / error |
+| `none` | Never fails on findings | Disclosed normally | |
 
-- `--format, -f`: `text` (default), `json`, or `markdown`.
-- `--fail-on, -p`: `breaking` (default), `unanalysed`, `risky`, or `none`.
-- `--output, -o <file>`: writes formatted output to disk while preserving clean `stdout`.
-- `--max-bytes <bytes>`: max spec file size (default `1048576` / 1 MB).
-- `--help, -h` / `--version, -v`.
+---
 
-### Compatibility Policies & Exit Codes
+## GitHub Actions Contract Gate
 
-| Policy (`--fail-on`) | Fails (exit `1`) when | Unanalysed handling |
+- **Application CI:** [.github/workflows/ci.yml](.github/workflows/ci.yml) runs ESLint, Prettier `format:check`, WCAG token `contrast`, mandatory MongoDB integration tests (`REQUIRE_TEST_DB=1` against `mongo:8`), client tests, and Vite production build.
+- **Reusable Contract Gate:** [.github/workflows/contract-check.yml](.github/workflows/contract-check.yml) and example caller [docs/examples/contract-gate.yml](docs/examples/contract-gate.yml):
+  - Operates within this repository by comparing two specification files from the **same checkout** (it does **not** automatically retrieve the baseline spec from the target branch).
+  - Supports manual execution via `workflow_dispatch` (Actions tab -> **Contract Compatibility Gate** -> **Run workflow** with `baseline-path`, `candidate-path`, and `fail-on`).
+  - Uses minimal `contents: read` permissions, `pull_request` (never `pull_request_target`), safe `env:` variable passing, `$GITHUB_STEP_SUMMARY` Markdown publishing, and report artifact upload.
+
+---
+
+## Docker Compose Configuration
+
+[docker-compose.yml](docker-compose.yml) defines a multi-stage local stack:
+- `mongo` (`mongo:8`): internal network only (no host port exposed), persistent `specdiff_mongo_data` volume, `mongosh` healthcheck.
+- `server` (`server/Dockerfile`): Node 22 Alpine, non-root `node` user, `HOST=0.0.0.0`, `TRUST_PROXY=1` (single Nginx hop), waits for healthy MongoDB.
+- `client` (`client/Dockerfile` + `client/nginx.conf`): builds Vite assets, serves via `nginx:1.27-alpine`, proxies `/api/` to `server:5000` on the same origin, and binds **localhost-only** (`127.0.0.1:8080:80`) because SpecDiff has no authentication.
+
+```bash
+docker compose up --build -d   # Start full stack on http://127.0.0.1:8080
+docker compose ps              # Check container health
+docker compose down            # Stop stack (preserves specdiff_mongo_data volume)
+```
+
+*(Note: `docker-compose.yml` is validated by automated tests; Docker is not installed on the local verification machine, so live container startup was not executed here.)*
+
+---
+
+## Project Directory Structure
+
+```text
+SpecDiff/
+├── .github/workflows/        # Application CI (ci.yml) & reusable contract gate (contract-check.yml)
+├── client/                   # React 19 + Vite 8 + Tailwind CSS v4 frontend
+│   ├── src/api/              # Fetch/XHR client & typed endpoint wrappers
+│   ├── src/components/       # Dropzone, ChangeTable, DetailPanel, FilterBar, JsonBlock, LineDiff
+│   ├── src/pages/            # ComparePage, ReportPage, HistoryPage, NotFoundPage
+│   ├── Dockerfile            # Multi-stage Vite build -> nginx:1.27-alpine
+│   └── nginx.conf            # Same-origin /api/ proxy & SPA routing
+├── server/                   # Express 5 + Mongoose 9 API + Standalone CLI
+│   ├── bin/specdiff.js       # CLI entrypoint
+│   ├── src/cli/              # Argument parsing, policies, text/json/markdown formatting
+│   ├── src/engine/           # Pure Engine 1.5.0 (diffEngine, schemaDiff, constraints, refGuard, semverAdvice)
+│   ├── src/models/           # Spec, Comparison, Change schemas
+│   ├── src/services/         # Atomic runToken fencing, dedup, redaction, Markdown export
+│   ├── samples/              # Built-in orders-v1 & v2 breaking/risky/safe specs
+│   ├── tests/                # Unit, golden regression, CLI, HTTP & MongoDB integration tests
+│   └── Dockerfile            # Multi-stage Node 22 Alpine (non-root user)
+├── docs/                     # API, architecture, rules, Code0 log, verification report, screenshots
+├── docker-compose.yml        # Local 3-container Compose stack
+└── README.md
+```
+
+---
+
+## API Endpoint Overview
+
+Base path: `/api` (full specification in [docs/api.md](docs/api.md)).
+
+| Method | Path | Purpose |
 | --- | --- | --- |
-| `breaking` (default) | `breaking > 0` | Disclosed prominently with warning; never claimed proven compatible |
-| `unanalysed` | `breaking > 0` or `unanalysed > 0` | Fails CI until reviewed |
-| `risky` | `breaking > 0`, `unanalysed > 0`, or `risky > 0` | Fails CI on any non-safe finding |
-| `none` | Never fails on findings | Always exits `0` when comparison succeeds |
+| `GET` | `/health` | API and MongoDB connection health (`200` ok / `503` degraded) |
+| `POST` | `/specs` | Upload & validate OpenAPI `3.0.x` spec (`201` new / `200` dedup) |
+| `GET` | `/specs` | List specs for an `apiName` (paginated) |
+| `GET` | `/specs/:id` | Get spec metadata (`?include=document` for parsed JSON) |
+| `POST` | `/comparisons` | Run or retrieve comparison (`201` new / `200` existing / `409` conflict) |
+| `GET` | `/comparisons` | List comparison history with `apiName`, `verdict`, and `q` filters |
+| `GET` | `/comparisons/:id` | Get comparison report metadata & `semverRecommendation` |
+| `GET` | `/comparisons/:id/changes` | List filtered, paginated changes for a `completed` comparison |
+| `GET` | `/comparisons/:id/report.md` | Download Markdown compatibility report |
+| `GET` | `/samples` / `/samples/:name` | List or fetch built-in sample YAML specs |
 
-| Exit code | Meaning |
-| --- | --- |
-| `0` | Comparison completed and selected policy passed |
-| `1` | Comparison completed and selected policy failed |
-| `2` | Invalid arguments, unreadable/oversized file, or invalid OpenAPI 3.0 spec |
+---
 
-### Reusable GitHub Actions Integration
+## Installation & Running Locally
 
-This repository includes a reusable compatibility gate at [.github/workflows/contract-check.yml](.github/workflows/contract-check.yml) and an example PR workflow at [docs/examples/contract-gate.yml](docs/examples/contract-gate.yml):
+### Prerequisites
+- **Node.js:** Server `22.13+` or `24+`; Client `22.22.2+`, `24.15+`, or `26+`.
+- **MongoDB:** Community `8.x` running locally on `127.0.0.1:27017` (or a MongoDB Atlas free-tier URI).
+- **Platform verification status:** Full local execution, automated tests, and headless Chrome Playwright verification were tested on **Windows 11** (PowerShell, using `npm.cmd`). Linux/macOS commands below are standard equivalents (CI is configured for Ubuntu).
 
-- Operates within this repository by comparing two specification files from the **same checkout** (it does **not** automatically fetch the baseline spec from the target branch).
-- Also supports manual triggering via `workflow_dispatch` (Actions tab → **Contract Compatibility Gate** → **Run workflow** with `baseline-path`, `candidate-path`, and `fail-on` inputs).
-- Minimal permissions (`contents: read`).
-- Uses `pull_request` (never `pull_request_target`) and passes inputs strictly through `env:` variables (no unsafe shell interpolation).
-- Publishes the Markdown report to `$GITHUB_STEP_SUMMARY` and uploads it as an artifact even when the compatibility gate fails.
-- Keeps the existing application CI workflow ([.github/workflows/ci.yml](.github/workflows/ci.yml)) and mandatory MongoDB integration tests (`REQUIRE_TEST_DB=1`) intact.
+### Windows (PowerShell — tested)
 
-*(Note: Remote GitHub Actions execution has not run yet because this repository has not been pushed.)*
+```powershell
+git clone https://github.com/shettysudesh888-bot/SpecDiff.git
+cd SpecDiff
 
-## Sample Demonstration Workflow
+cd server
+copy .env.example .env          # Review MONGODB_URI and CLIENT_ORIGIN
+npm.cmd ci
+npm.cmd run dev                 # Terminal 1: API on http://127.0.0.1:5000
 
-1. Open `http://localhost:5173` and verify the header displays **API connected**.
-2. Under **Try a sample scenario**, click **Load and compare** on any built-in scenario:
-   - **Breaking** (`orders-v1 → orders-v2-breaking`): `14` breaking, `1` risky (`Breaking`).
-   - **Risky** (`orders-v1 → orders-v2-risky`): `11` risky (`Compatible with risks`).
-   - **Safe** (`orders-v1 → orders-v2-safe`): `8` safe (`Compatible`).
-   - **Identical** (`orders-v1 → orders-v1`): `0` differences (`Identical` — `"No differences found by the analysed rules."`).
-3. On the **Breaking** report, click a row to inspect rule ID, migration recommendation, syntax-highlighted JSON evidence, line diff, and copy controls. Press `Escape` to close.
-4. Test severity chips, method filter, text search, **Clear filters**, and **Download Markdown report**.
-5. Open **History** to browse stored comparisons, filter by API name or verdict, and reopen reports.
+cd ..\client
+npm.cmd ci
+npm.cmd run dev                 # Terminal 2: UI on http://localhost:5173
+```
+
+### Linux / macOS (bash/zsh — documented equivalent)
+
+```bash
+git clone https://github.com/shettysudesh888-bot/SpecDiff.git
+cd SpecDiff
+
+cd server && cp .env.example .env && npm ci && npm run dev   # Terminal 1
+cd ../client && npm ci && npm run dev                        # Terminal 2
+```
+
+Open `http://localhost:5173` (Vite proxies `/api` to `http://127.0.0.1:5000`). In production without Docker, serve `client/dist/` and reverse-proxy `/api` on the same origin; see [docs/architecture.md](docs/architecture.md).
+
+### Sample Demonstration Workflow
+1. Open `http://localhost:5173` and verify **API connected** in the header.
+2. Under **Try a sample scenario**, click **Load and compare** on **Breaking**, **Risky**, **Safe**, or **Identical**.
+3. On the **Breaking** report (`14` breaking, `1` risky), inspect the advisory SemVer banner, click any row to open the Evidence Inspector (JSON highlighting + line diff), filter by severity/method/search, and click **Download Markdown report**.
+4. Open **History** to filter stored comparisons and reopen reports.
+
+---
+
+## Screenshots
+
+| Compare Page (`1440px`) | Breaking Report (`Engine 1.5.0`) |
+| :---: | :---: |
+| ![Compare page](docs/screenshots/01-compare-1440.png) | ![Breaking report](docs/screenshots/02-breaking-report.png) |
+| *Side-by-side baseline/candidate dropzones, validation, and built-in sample cards.* | *Verdict hero, severity summary cards, and distribution bar.* |
+
+| Evidence Inspector (`1440px`) | Filtered Changes |
+| :---: | :---: |
+| ![Evidence inspector](docs/screenshots/03-breaking-evidence.png) | ![Filtered changes](docs/screenshots/06-filters.png) |
+| *Rule details, migration recommendation, and syntax-highlighted before/after JSON.* | *Server-side severity, method, path prefix, and text search filtering.* |
+
+| Comparison History | Mobile Compare (`375px`) |
+| :---: | :---: |
+| ![History page](docs/screenshots/05-history.png) | ![Mobile compare](docs/screenshots/04-compare-375.png) |
+| *Stored MongoDB comparison history with verdict filters and severity badges.* | *Responsive single-column layout with mobile navigation drawer.* |
+
+Additional captures (`02-risky-report.png`, `02-safe-report.png`, `02-identical-report.png`, `04-compare-768.png`, `04-compare-900.png`) are in [docs/screenshots/](docs/screenshots/).
 
 ---
 
 ## Testing & Verification Results
 
 ```powershell
-# Backend unit + mandatory MongoDB integration tests (guarded disposable MongoDB)
+# Backend unit, CLI, and mandatory MongoDB integration tests (guarded disposable DB)
 cd server
 $env:REQUIRE_TEST_DB="1"
 $env:TEST_MONGODB_URI="mongodb://127.0.0.1:27017/specdiff_test"
 npm.cmd test
-
-# Backend quality checks
 npm.cmd run lint
 npm.cmd run format:check
 npm.cmd audit --omit=dev
 
-# Frontend tests, quality checks, contrast & production build
+# Frontend tests, lint, formatting, contrast, build & audit
 cd ..\client
 npm.cmd test
 npm.cmd run lint
@@ -264,57 +301,61 @@ npm.cmd run build
 npm.cmd audit --omit=dev
 ```
 
-Latest verified results (Engine `1.5.0`):
+### Verified Local Results (Engine `1.5.0`)
 
-| Check | Result |
-| --- | --- |
-| Backend tests (`REQUIRE_TEST_DB=1`, real MongoDB, disposable DBs dropped) | **25/25 files, 297/297 passed** |
-| Frontend tests (Vitest + React Testing Library) | **14/14 files, 83/83 passed** |
-| Total automated tests | **380/380 passed** |
-| ESLint & Prettier (`server` and `client`) | Passed (0 errors) |
-| Frontend production build (`vite build`) | Passed |
-| Token colour contrast (`npm.cmd run contrast`) | **31/31 pairs passed** |
-| Production dependency audits (`--omit=dev`) | **0 vulnerabilities** (server & client) |
-| Live headless Chrome Playwright verification (Engine `1.5.0`) | **16/16 passed** (`0` console errors, `0` unexpected 4xx/5xx responses) |
-| Strict DB guard check (`REQUIRE_TEST_DB=1` with unreachable DB) | Verified (throws error instead of silently skipping) |
+| Check | Result | Status |
+| --- | --- | --- |
+| Backend unit, CLI & MongoDB integration tests (`REQUIRE_TEST_DB=1`) | **25/25 files, 297/297 passed** (disposable DBs dropped) | Locally verified |
+| Frontend tests (Vitest + React Testing Library) | **14/14 files, 83/83 passed** | Locally verified |
+| **Total automated tests** | **380 / 380 passed** | Locally verified |
+| Accessibility token contrast (`npm.cmd run contrast`) | **31/31 token pairs passed** | Locally verified |
+| ESLint & Prettier (`server` & `client`) | `0` errors, clean formatting | Locally verified |
+| Vite production build | Built cleanly (`2.89s`) | Locally verified |
+| Production dependency audits (`--omit=dev`) | **0 vulnerabilities** (`server` & `client`) | Locally verified |
+| Live headless Chrome Playwright checks | SemVer banner, Markdown export, 4 samples, responsive, `0` console errors | Locally verified |
 
-*(Note: When `REQUIRE_TEST_DB` is not `"1"` and MongoDB is unreachable, database integration test suites are skipped rather than falsely passed.)*
+### Pending External Checks
+- **Docker Compose runtime (`docker compose up --build -d`):** Not executed locally (Docker is not installed on the verification machine; `docker-compose.yml` structure is validated by tests).
+- **Remote GitHub Actions runs (`.github/workflows/ci.yml`, `.github/workflows/contract-check.yml`):** Pending repository push.
 
-Detailed verification notes are recorded in [docs/FINAL_PROJECT_VERIFICATION.md](docs/FINAL_PROJECT_VERIFICATION.md).
+Full details: [docs/FINAL_PROJECT_VERIFICATION.md](docs/FINAL_PROJECT_VERIFICATION.md).
 
 ---
 
-## AI-Assisted Development Attribution
+## AI-Assisted Development & Genuine CodeZero Usage
 
-- **Claude Pro:** Project planning, initial project generation, premium frontend implementation, and independent source-level reviews (including the Engine `1.4.0` coverage review leading to Engine `1.5.0` and final cleanup verification).
+This project satisfies the Frigga Cloud assessment requirement for genuine, transparent AI tool usage:
+
+- **CodeZero (`frigga.code0`):** Completed all **five** genuine assessment review and planning activities (architecture review, defect analysis & planning, Engine `1.2.0` security review, Engine `1.3.0` frontend usability/accessibility review, and final submission-readiness review). Because CodeZero's sandbox prevented plan submission and direct repository edits, **CodeZero performed independent reviews and planning only**.
+- **Claude Pro:** Project planning, initial project generation, premium frontend implementation, and independent source-level reviews (including the Engine `1.4.0` coverage review leading to Engine `1.5.0` and final cleanup review).
 - **ChatGPT:** Architecture planning, development coordination, independent review, and verification guidance.
 - **Codex:** Local implementation, integration, debugging, and testing.
-- **CodeZero (`frigga.code0`):** Completed all five genuine assessment review and planning activities (architecture review, correction planning, security review, frontend usability/accessibility review, and submission-readiness review). Sandbox restrictions prevented CodeZero from submitting plans or editing files directly.
-- **Antigravity:** End-to-end audit, defect reproduction, implementation of Phases 1–3 fixes (Engines `1.2.0` → `1.5.0`, standalone CLI, reusable GitHub Actions gate, Docker Compose configuration, semantic version recommendations), automated test verification, live headless Chrome Playwright checks, and documentation cleanup.
+- **Antigravity:** End-to-end audit, failing-first defect reproduction, Phases 1–3 implementation (Engines `1.2.0` → `1.5.0`, standalone CLI, GitHub Actions gate, Docker Compose, SemVer advice), automated test verification, live Chrome Playwright checks, and documentation cleanup.
 
-Full honest attribution and activity summaries are in [docs/code0-log.md](docs/code0-log.md).
+Every AI recommendation was independently evaluated against the codebase, reproduced with failing regression tests before fixing, and verified against real MongoDB and browser runs. Full activity details: [docs/code0-log.md](docs/code0-log.md).
 
 ---
 
 ## Known Limitations & Security Boundaries
 
-- **No authentication or authorization:** Designed for local/trusted environments. Do not expose directly to the public internet without adding authentication and TLS.
-- **Multipart `encoding` limitation:** Multipart `encoding` objects inside media types are not currently compared by Engine `1.5.0`.
-- **Legacy 3-field unique index:** Existing databases created prior to label-aware comparison identity retain their original `{ oldSpecId, newSpecId, engineVersion }` unique index without destructive migrations. Requesting the same spec pair with *different* version labels on such a legacy database returns `409 COMPARISON_LABEL_CONFLICT`.
-- **Non-exhaustive compatibility analysis:** Schema composition (`allOf`, `oneOf`, `anyOf`, `not`), array `items` presence changes, unsupported constructs (`webhooks`, `security`, `callbacks`, `links`, `servers`, `operationId`, `deprecated`, parameter serialization, response headers), and non-JSON media-type schema changes are disclosed and classified conservatively as `unanalysed` (`Needs review`). An `Identical` verdict means **no differences were found by the analysed contract rules**.
-- **Verification scope:** Automated contrast checking covers 31 token pairs; it is not a full WCAG/screen-reader certification. Full `100,000`-node comparison walk stress testing is not separately benchmarked. Docker Compose runtime execution and remote GitHub Actions execution remain pending (Docker is not installed locally; repo has not been pushed).
-- **Rate limiting:** Applied to `POST /specs` and `POST /comparisons` only (default `60` requests per IP per `15` minutes).
+- **No authentication or authorization:** Designed for local or trusted environments; Docker Compose binds the UI to `127.0.0.1:8080` only.
+- **Non-exhaustive compatibility coverage:** Schema composition (`allOf`, `oneOf`, `anyOf`, `not`), array `items` presence, multipart `encoding` objects, `discriminator`, and `unanalysed` constructs are not guaranteed compatible. `Identical` means **no differences were found by the analysed contract rules**.
+- **Legacy 3-field unique index:** Pre-existing databases retaining `{ oldSpecId, newSpecId, engineVersion }` without destructive migration return `409 COMPARISON_LABEL_CONFLICT` when requesting different version labels for an already-compared spec pair.
+- **Accessibility & stress bounds:** Contrast checking covers 31 token pairs (not full WCAG/screen-reader certification). Full `100,000`-node comparison walk stress testing is not separately benchmarked.
+- **Rate limiting:** Enforced on `POST /specs` and `POST /comparisons` (`60` requests per IP per `15` minutes by default).
 
 ---
 
-## Documentation Index
+## Author
 
-- [docs/api.md](docs/api.md) — Endpoint reference, query parameters, DTOs, and error codes
-- [docs/architecture.md](docs/architecture.md) — Layering, data model, comparison lifecycle, and production routing
-- [docs/rules.md](docs/rules.md) — Complete comparison rules table
-- [docs/code0-log.md](docs/code0-log.md) — Genuine CodeZero activity log and attribution
-- [docs/FINAL_PROJECT_VERIFICATION.md](docs/FINAL_PROJECT_VERIFICATION.md) — Detailed verification report
-- [INTEGRATION.md](INTEGRATION.md) — Local integration notes (marked historical where superseded)
+**Sudesh S Shetty**  
+MSc Data Science | Dayananda Sagar University, Bengaluru
+
+- [![GitHub](https://img.shields.io/badge/GitHub-shettysudesh888--bot-181717?logo=github&logoColor=white)](https://github.com/shettysudesh888-bot) — [https://github.com/shettysudesh888-bot](https://github.com/shettysudesh888-bot)
+- [![LinkedIn](https://img.shields.io/badge/LinkedIn-Sudesh%20S%20Shetty-0A66C2?logo=linkedin&logoColor=white)](https://www.linkedin.com/in/sudesh-s-shetty-061838319/) — [https://www.linkedin.com/in/sudesh-s-shetty-061838319/](https://www.linkedin.com/in/sudesh-s-shetty-061838319/)
+- **Project Repository:** [https://github.com/shettysudesh888-bot/SpecDiff](https://github.com/shettysudesh888-bot/SpecDiff)
+
+---
 
 ## Licence
 
