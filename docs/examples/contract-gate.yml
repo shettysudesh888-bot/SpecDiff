@@ -1,0 +1,22 @@
+# Example pull-request workflow calling the reusable SpecDiff Contract Compatibility Gate.
+# Uses `pull_request` (never `pull_request_target`) with minimal read-only permissions.
+
+name: API Contract Gate
+
+on:
+  pull_request:
+    paths:
+      - "openapi/**"
+      - "specs/**"
+
+permissions:
+  contents: read
+
+jobs:
+  check-openapi:
+    uses: ./.github/workflows/contract-check.yml
+    with:
+      baseline-path: specs/orders-v1.yaml
+      candidate-path: specs/orders-v2.yaml
+      # Choose: breaking | unanalysed | risky | none
+      fail-on: unanalysed

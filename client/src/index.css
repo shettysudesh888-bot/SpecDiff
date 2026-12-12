@@ -1,0 +1,110 @@
+@import "tailwindcss";
+
+@theme {
+  /* Surfaces and text (slate) */
+  --color-bg: #f5f7fb;
+  --color-surface: #ffffff;
+  --color-subtle: #f8fafc;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+  --color-text: #0f172a;
+  --color-muted: #475569;
+  --color-faint: #64748b;
+
+  /* Brand (indigo) and navy chrome */
+  --color-primary: #4f46e5;
+  --color-primary-hover: #4338ca;
+  --color-primary-soft: #eef2ff;
+  --color-navy: #0b1426;
+  --color-navy-raised: #131f36;
+  --color-navy-line: #1e2b45;
+  --color-navy-text: #c7d2e3;
+
+  /* Severity text tokens (AA on their tinted backgrounds, see scripts/contrast.js) */
+  --color-breaking: #b42318;
+  --color-risky: #b54708;
+  --color-safe: #067647;
+  --color-unanalysed: #475467;
+
+  /* Severity chart fills (validated for colour-vision deficiency separation) */
+  --color-chart-breaking: #c0362c;
+  --color-chart-risky: #d97706;
+  --color-chart-unanalysed: #5e72a6;
+  --color-chart-safe: #059669;
+
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.06);
+  --shadow-raised: 0 4px 12px -2px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.05);
+
+  --animate-fade-in: fade-in 160ms ease-out;
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(2px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-feature-settings:
+    "cv11" 1,
+    "ss01" 1;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* JSON syntax tokens used by the evidence inspector */
+.tok-key {
+  color: #3730a3;
+}
+.tok-string {
+  color: #0f6b4f;
+}
+.tok-number {
+  color: #9a3412;
+}
+.tok-literal {
+  color: #7e22ce;
+}
+.tok-punct {
+  color: #64748b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .severity-segment {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
+}

@@ -1,0 +1,98 @@
+name: Contract Compatibility Gate
+
+on:
+  workflow_call:
+    inputs:
+      baseline-path:
+        description: Path to baseline OpenAPI 3.0 specification (JSON or YAML)
+        required: true
+        type: string
+      candidate-path:
+        description: Path to candidate OpenAPI 3.0 specification (JSON or YAML)
+        required: true
+        type: string
+      fail-on:
+        description: Failure policy (breaking, unanalysed, risky, none)
+        required: false
+        type: string
+        default: breaking
+  workflow_dispatch:
+    inputs:
+      baseline-path:
+        description: Path to baseline OpenAPI 3.0 specification
+        required: true
+        type: string
+        default: server/samples/orders-v1.yaml
+      candidate-path:
+        description: Path to candidate OpenAPI 3.0 specification
+        required: true
+        type: string
+        default: server/samples/orders-v2-breaking.yaml
+      fail-on:
+        description: Failure policy (breaking, unanalysed, risky, none)
+        required: false
+        type: string
+        default: breaking
+
+permissions:
+  contents: read
+
+jobs:
+  contract-check:
+    name: OpenAPI contract compatibility
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install SpecDiff CLI dependencies
+        working-directory: server
+        run: npm ci --omit=dev
+
+      - name: Run SpecDiff compatibility check
+        id: specdiff
+        env:
+          BASELINE_PATH: ${{ inputs.baseline-path }}
+          CANDIDATE_PATH: ${{ inputs.candidate-path }}
+          FAIL_ON: ${{ inputs.fail-on }}
+        run: |
+          if [ ! -f "$BASELINE_PATH" ]; then
+            echo "Baseline spec not found: $BASELINE_PATH" >&2
+            exit 2
+          fi
+          if [ ! -f "$CANDIDATE_PATH" ]; then
+            echo "Candidate spec not found: $CANDIDATE_PATH" >&2
+            exit 2
+          fi
+          set +e
+          node server/bin/specdiff.js "$BASELINE_PATH" "$CANDIDATE_PATH" --format markdown --fail-on "$FAIL_ON" --output contract-report.md
+          EXIT_CODE=$?
+          set -e
+          echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
+          exit "$EXIT_CODE"
+
+      - name: Publish compatibility report to step summary
+        if: always()
+        run: |
+          if [ -f contract-report.md ]; then
+            cat contract-report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "## SpecDiff Contract Check" >> "$GITHUB_STEP_SUMMARY"
+            echo "Compatibility check could not generate a report (missing or invalid input)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload Markdown report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: specdiff-contract-report
+          path: contract-report.md
+          if-no-files-found: ignore
+          retention-days: 14

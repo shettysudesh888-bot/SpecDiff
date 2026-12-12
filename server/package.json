@@ -1,0 +1,48 @@
+{
+  "name": "specdiff-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SpecDiff API: OpenAPI 3.0 contract comparison and breaking change detection",
+  "license": "UNLICENSED",
+  "type": "module",
+  "main": "src/server.js",
+  "bin": {
+    "specdiff": "./bin/specdiff.js"
+  },
+  "engines": {
+    "node": "^22.13.0 || >=24"
+  },
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "cli": "node bin/specdiff.js",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "golden:update": "node scripts/update-golden.js",
+    "rules:generate": "node scripts/generate-rules.js",
+    "test:unit": "vitest run tests/unit tests/regression tests/integration/http.test.js tests/integration/corrections.test.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "mongoose": "^9.13.4",
+    "multer": "^2.5.0",
+    "swagger-parser": "^10.0.3",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "mongodb-memory-server": "^12.0.0",
+    "prettier": "^3.10.2",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
+  }
+}

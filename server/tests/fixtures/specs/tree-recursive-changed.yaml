@@ -1,0 +1,26 @@
+openapi: 3.0.3
+info:
+  title: Recursive tree
+  version: 1.0.0
+paths:
+  /tree:
+    get:
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Node"
+components:
+  schemas:
+    Node:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: integer
+        children:
+          type: array
+          items:
+            $ref: "#/components/schemas/Node"

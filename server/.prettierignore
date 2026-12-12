@@ -1,0 +1,6 @@
+node_modules/
+coverage/
+package-lock.json
+tests/golden/
+samples/
+tests/fixtures/

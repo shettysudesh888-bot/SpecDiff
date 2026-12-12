@@ -1,0 +1,163 @@
+{
+  "engineVersion": "1.5.0",
+  "verdict": "Breaking",
+  "summary": {
+    "breaking": 14,
+    "risky": 1,
+    "unanalysed": 0,
+    "safe": 0
+  },
+  "notAnalysed": [],
+  "changes": [
+    {
+      "ruleId": "SD-B003",
+      "severity": "breaking",
+      "category": "parameter",
+      "method": "get",
+      "path": "/orders",
+      "location": "#/paths/~1orders/get/parameters/0",
+      "message": "Parameter tenantId (query) was added as required.",
+      "suggestion": "Make the parameter or property optional with a documented default, or add a new versioned endpoint."
+    },
+    {
+      "ruleId": "SD-B004",
+      "severity": "breaking",
+      "category": "parameter",
+      "method": "get",
+      "path": "/orders",
+      "location": "#/paths/~1orders/get/parameters/2",
+      "message": "Parameter limit (query) became required.",
+      "suggestion": "Keep the parameter optional and document what the server does when it is omitted."
+    },
+    {
+      "ruleId": "SD-B010",
+      "severity": "breaking",
+      "category": "schema",
+      "method": "get",
+      "path": "/orders",
+      "location": "#/paths/~1orders/get/responses/200/content/application~1json/schema/items/properties/notes",
+      "message": "Property notes was removed.",
+      "suggestion": "Keep the item for one release and mark it deprecated, then announce its removal to consumers."
+    },
+    {
+      "ruleId": "SD-B009",
+      "severity": "breaking",
+      "category": "schema",
+      "method": "get",
+      "path": "/orders",
+      "location": "#/paths/~1orders/get/responses/200/content/application~1json/schema/items/properties/status",
+      "message": "Enum value \"cancelled\" was removed.",
+      "suggestion": "Keep the value and mark it deprecated, or announce the removal to consumers."
+    },
+    {
+      "ruleId": "SD-B008",
+      "severity": "breaking",
+      "category": "schema",
+      "method": "get",
+      "path": "/orders",
+      "location": "#/paths/~1orders/get/responses/200/content/application~1json/schema/items/properties/total",
+      "message": "Type changed from number to string.",
+      "suggestion": "Keep the old type under a new property name, and deprecate the old property."
+    },
+    {
+      "ruleId": "SD-B002",
+      "severity": "breaking",
+      "category": "response",
+      "method": "get",
+      "path": "/orders",
+      "location": "#/paths/~1orders/get/responses/400",
+      "message": "Response 400 was removed.",
+      "suggestion": "Keep the item for one release and mark it deprecated, then announce its removal to consumers."
+    },
+    {
+      "ruleId": "SD-B007",
+      "severity": "breaking",
+      "category": "schema",
+      "method": "post",
+      "path": "/orders",
+      "location": "#/paths/~1orders/post/requestBody/content/application~1json/schema/properties/currency",
+      "message": "Property currency was added as required.",
+      "suggestion": "Make the parameter or property optional with a documented default, or add a new versioned endpoint."
+    },
+    {
+      "ruleId": "SD-B010",
+      "severity": "breaking",
+      "category": "schema",
+      "method": "post",
+      "path": "/orders",
+      "location": "#/paths/~1orders/post/responses/201/content/application~1json/schema/properties/notes",
+      "message": "Property notes was removed.",
+      "suggestion": "Keep the item for one release and mark it deprecated, then announce its removal to consumers."
+    },
+    {
+      "ruleId": "SD-B009",
+      "severity": "breaking",
+      "category": "schema",
+      "method": "post",
+      "path": "/orders",
+      "location": "#/paths/~1orders/post/responses/201/content/application~1json/schema/properties/status",
+      "message": "Enum value \"cancelled\" was removed.",
+      "suggestion": "Keep the value and mark it deprecated, or announce the removal to consumers."
+    },
+    {
+      "ruleId": "SD-B008",
+      "severity": "breaking",
+      "category": "schema",
+      "method": "post",
+      "path": "/orders",
+      "location": "#/paths/~1orders/post/responses/201/content/application~1json/schema/properties/total",
+      "message": "Type changed from number to string.",
+      "suggestion": "Keep the old type under a new property name, and deprecate the old property."
+    },
+    {
+      "ruleId": "SD-B001",
+      "severity": "breaking",
+      "category": "operation",
+      "method": "delete",
+      "path": "/orders/{orderId}",
+      "location": "#/paths/~1orders~1{orderId}/delete",
+      "message": "DELETE /orders/{orderId} was removed.",
+      "suggestion": "Keep the item for one release and mark it deprecated, then announce its removal to consumers."
+    },
+    {
+      "ruleId": "SD-B010",
+      "severity": "breaking",
+      "category": "schema",
+      "method": "get",
+      "path": "/orders/{orderId}",
+      "location": "#/paths/~1orders~1{orderId}/get/responses/200/content/application~1json/schema/properties/notes",
+      "message": "Property notes was removed.",
+      "suggestion": "Keep the item for one release and mark it deprecated, then announce its removal to consumers."
+    },
+    {
+      "ruleId": "SD-B009",
+      "severity": "breaking",
+      "category": "schema",
+      "method": "get",
+      "path": "/orders/{orderId}",
+      "location": "#/paths/~1orders~1{orderId}/get/responses/200/content/application~1json/schema/properties/status",
+      "message": "Enum value \"cancelled\" was removed.",
+      "suggestion": "Keep the value and mark it deprecated, or announce the removal to consumers."
+    },
+    {
+      "ruleId": "SD-B008",
+      "severity": "breaking",
+      "category": "schema",
+      "method": "get",
+      "path": "/orders/{orderId}",
+      "location": "#/paths/~1orders~1{orderId}/get/responses/200/content/application~1json/schema/properties/total",
+      "message": "Type changed from number to string.",
+      "suggestion": "Keep the old type under a new property name, and deprecate the old property."
+    },
+    {
+      "ruleId": "SD-R001",
+      "severity": "risky",
+      "category": "parameter",
+      "method": "get",
+      "path": "/orders",
+      "location": "#/paths/~1orders/get/parameters/2",
+      "message": "Parameter sort (query) was removed.",
+      "suggestion": "Announce the removal. Clients that still send the parameter may be ignored or rejected, so check their tests."
+    }
+  ]
+}

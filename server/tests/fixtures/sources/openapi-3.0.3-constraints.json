@@ -1,0 +1,21 @@
+{
+  "retrieved": "2026-12-12",
+  "openapi": "https://spec.openapis.org/oas/v3.0.3.html#schema-object",
+  "validation": "https://datatracker.ietf.org/doc/html/draft-wright-json-schema-validation-00#section-5",
+  "schema": "https://spec.openapis.org/oas/3.0/schema/2021-09-28",
+  "properties": {
+    "minLength": { "type": "integer", "minimum": 0, "default": 0 },
+    "maxLength": { "type": "integer", "minimum": 0 },
+    "minItems": { "type": "integer", "minimum": 0, "default": 0 },
+    "maxItems": { "type": "integer", "minimum": 0 },
+    "minProperties": { "type": "integer", "minimum": 0, "default": 0 },
+    "maxProperties": { "type": "integer", "minimum": 0 },
+    "minimum": { "type": "number" },
+    "maximum": { "type": "number" },
+    "exclusiveMinimum": { "type": "boolean", "default": false },
+    "exclusiveMaximum": { "type": "boolean", "default": false },
+    "uniqueItems": { "type": "boolean", "default": false },
+    "pattern": { "type": "string", "format": "regex" },
+    "multipleOf": { "type": "number", "minimum": 0, "exclusiveMinimum": true }
+  }
+}

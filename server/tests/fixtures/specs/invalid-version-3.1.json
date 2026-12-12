@@ -1,0 +1,13 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Version 3.1 example", "version": "1.0.0" },
+  "paths": {
+    "/ping": {
+      "get": {
+        "responses": {
+          "200": { "description": "OK" }
+        }
+      }
+    }
+  }
+}

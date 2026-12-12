@@ -1,0 +1,31 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Logs and editor files
+*.log
+npm-debug.log*
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Local database files and archives
+dump/
+*.wt
+*.sqlite
+*.db
+
+# Local internal planning prompt (retained locally, excluded from Git)
+SpecDiff_Upgrade_Spec_and_Codex_Prompt_v3.md

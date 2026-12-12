@@ -1,0 +1,18 @@
+openapi: 3.0.3
+info:
+  title: External references
+  version: 1.0.0
+paths:
+  /pets:
+    get:
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "https://example.test/schemas/pet.yaml"
+components:
+  schemas:
+    Owner:
+      $ref: "../shared/owner.yaml"
