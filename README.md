@@ -2,7 +2,7 @@
 
 **Deterministic OpenAPI 3.0 Contract Comparison, Breaking-Change Detection & Release Governance Platform**
 
-[![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-22.22.2%2B%20%7C%2024.15%2B%20%7C%2026%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)](https://react.dev/)
 [![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)](https://expressjs.com/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-8-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/)
@@ -35,7 +35,7 @@ SpecDiff replaces manual spec reviews with a **pure, deterministic rule engine**
 
 ## Core Features
 
-- **Spec Upload & Validation:** Drag-and-drop or file-picker upload for OpenAPI `3.0.x` `.json`, `.yaml`, and `.yml` files (up to `1 MB`) with independent client-side validation states, accessible `aria-invalid`/`aria-describedby` feedback, and predictable keyboard focus restoration.
+- **Spec Upload & Validation:** Drag-and-drop or file-picker upload for OpenAPI `3.0.x` `.json`, `.yaml`, and `.yml` files (up to `1 MiB` / `1,048,576` bytes) with independent client-side validation states, accessible `aria-invalid`/`aria-describedby` feedback, and predictable keyboard focus restoration.
 - **Strict Reference & Format Guards:** Rejects OpenAPI `2.x` and `3.1`, malformed JSON/YAML (with line and column), empty/oversized uploads (`413`), and external `$ref` values (`422 EXTERNAL_REF`) via context-aware OpenAPI `3.0` traversal with external parser resolution disabled (`{ resolve: { external: false } }`).
 - **Deterministic Engine `1.5.0`:**
   - Resolves local Path Item, parameter, request body, response, and schema `$ref` pointers.
@@ -117,9 +117,11 @@ Integrated across the Web report, API DTOs, Markdown export, and CLI outputs (`t
 
 Run SpecDiff directly against local JSON/YAML OpenAPI `3.0.x` files without MongoDB, Express, or external services:
 
+- **--max-bytes** / default upload limit: `1,048,576` bytes (`1 MiB`).
+
 ```powershell
 # Windows (PowerShell — tested)
-cd server
+cd C:\SpecDiff\server
 node bin/specdiff.js samples/orders-v1.yaml samples/orders-v2-breaking.yaml --format text --fail-on breaking
 node bin/specdiff.js samples/orders-v1.yaml samples/orders-v2-risky.yaml --format json --fail-on risky --output report.json
 node bin/specdiff.js samples/orders-v1.yaml samples/orders-v2-safe.yaml --format markdown --output report.md
@@ -218,34 +220,48 @@ Base path: `/api` (full specification in [docs/api.md](docs/api.md)).
 ## Installation & Running Locally
 
 ### Prerequisites
-- **Node.js:** Server `22.13+` or `24+`; Client `22.22.2+`, `24.15+`, or `26+`.
+- **Node.js:** Server requires `^22.13.0 || >=24` (`server/package.json`); Client requires `^22.22.2 || ^24.15.0 || >=26.0.0` (`client/package.json`). Using Node `^22.22.2`, `^24.15.0`, or `>=26.0.0` satisfies both packages.
 - **MongoDB:** Community `8.x` running locally on `127.0.0.1:27017` (or a MongoDB Atlas free-tier URI).
 - **Platform verification status:** Full local execution, automated tests, and headless Chrome Playwright verification were tested on **Windows 11** (PowerShell, using `npm.cmd`). Linux/macOS commands below are standard equivalents (CI is configured for Ubuntu).
 
 ### Windows (PowerShell — tested)
 
+**Terminal 1 — Backend API (`http://127.0.0.1:5000`):**
+
 ```powershell
 git clone https://github.com/shettysudesh888-bot/SpecDiff.git
-cd SpecDiff
-
-cd server
+cd SpecDiff\server
 copy .env.example .env          # Review MONGODB_URI and CLIENT_ORIGIN
 npm.cmd ci
-npm.cmd run dev                 # Terminal 1: API on http://127.0.0.1:5000
+npm.cmd run dev
+```
 
-cd ..\client
+**Terminal 2 — Frontend UI (`http://localhost:5173`):**
+
+```powershell
+cd SpecDiff\client
 npm.cmd ci
-npm.cmd run dev                 # Terminal 2: UI on http://localhost:5173
+npm.cmd run dev
 ```
 
 ### Linux / macOS (bash/zsh — documented equivalent)
 
+**Terminal 1 — Backend API (`http://127.0.0.1:5000`):**
+
 ```bash
 git clone https://github.com/shettysudesh888-bot/SpecDiff.git
-cd SpecDiff
+cd SpecDiff/server
+cp .env.example .env            # Review MONGODB_URI and CLIENT_ORIGIN
+npm ci
+npm run dev
+```
 
-cd server && cp .env.example .env && npm ci && npm run dev   # Terminal 1
-cd ../client && npm ci && npm run dev                        # Terminal 2
+**Terminal 2 — Frontend UI (`http://localhost:5173`):**
+
+```bash
+cd SpecDiff/client
+npm ci
+npm run dev
 ```
 
 Open `http://localhost:5173` (Vite proxies `/api` to `http://127.0.0.1:5000`). In production without Docker, serve `client/dist/` and reverse-proxy `/api` on the same origin; see [docs/architecture.md](docs/architecture.md).
@@ -332,7 +348,7 @@ This project satisfies the Frigga Cloud assessment requirement for genuine, tran
 - **Codex:** Local implementation, integration, debugging, and testing.
 - **Antigravity:** End-to-end audit, failing-first defect reproduction, Phases 1–3 implementation (Engines `1.2.0` → `1.5.0`, standalone CLI, GitHub Actions gate, Docker Compose, SemVer advice), automated test verification, live Chrome Playwright checks, and documentation cleanup.
 
-Every AI recommendation was independently evaluated against the codebase, reproduced with failing regression tests before fixing, and verified against real MongoDB and browser runs. Full activity details: [docs/code0-log.md](docs/code0-log.md).
+Confirmed defects from independent AI reviews were reproduced with failing regression tests where applicable, implemented outside CodeZero's sandbox, and verified against automated test suites and MongoDB integration runs. Full activity details: [docs/code0-log.md](docs/code0-log.md).
 
 ---
 
@@ -351,12 +367,13 @@ Every AI recommendation was independently evaluated against the codebase, reprod
 **Sudesh S Shetty**  
 MSc Data Science | Dayananda Sagar University, Bengaluru
 
-- [![GitHub](https://img.shields.io/badge/GitHub-shettysudesh888--bot-181717?logo=github&logoColor=white)](https://github.com/shettysudesh888-bot) — [https://github.com/shettysudesh888-bot](https://github.com/shettysudesh888-bot)
-- [![LinkedIn](https://img.shields.io/badge/LinkedIn-Sudesh%20S%20Shetty-0A66C2?logo=linkedin&logoColor=white)](https://www.linkedin.com/in/sudesh-s-shetty-061838319/) — [https://www.linkedin.com/in/sudesh-s-shetty-061838319/](https://www.linkedin.com/in/sudesh-s-shetty-061838319/)
+[![GitHub](https://img.shields.io/badge/GitHub-shettysudesh888--bot-181717?logo=github&logoColor=white)](https://github.com/shettysudesh888-bot)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Sudesh%20S%20Shetty-0A66C2?logo=linkedin&logoColor=white)](https://www.linkedin.com/in/sudesh-s-shetty-061838319/)
+
 - **Project Repository:** [https://github.com/shettysudesh888-bot/SpecDiff](https://github.com/shettysudesh888-bot/SpecDiff)
 
 ---
 
 ## Licence
 
-Not chosen yet. Both packages are marked `UNLICENSED`.
+This project is currently unlicensed. Both packages are marked `UNLICENSED`.
